@@ -2,45 +2,150 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>タスク一覧</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>タスク</title>
   <style>
-    :root { --bg:#0f1115; --card:#191c22; --line:#2a2f3a; --fg:#e6e8eb; --muted:#9aa3b2; }
-    * { box-sizing:border-box; }
-    body { margin:0; font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
-           background:var(--bg); color:var(--fg); }
-    .wrap { max-width:760px; margin:0 auto; padding:16px; }
-    h1 { font-size:1.1rem; margin:8px 0 16px; }
-    .gate { display:flex; gap:8px; margin-top:24px; }
-    .gate input { flex:1; padding:12px; border-radius:10px; border:1px solid var(--line);
-                  background:var(--card); color:var(--fg); font-size:1rem; }
-    .gate button, .row button { padding:12px 16px; border:none; border-radius:10px;
-                  background:#3b82f6; color:#fff; font-size:1rem; }
-    .row { display:flex; align-items:flex-start; gap:12px; background:var(--card);
-           border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:8px; }
-    .row .chk { width:24px; height:24px; margin-top:2px; flex:0 0 auto; }
-    .row .body { flex:1; min-width:0; }
-    .row .text { line-height:1.4; }
-    .meta { color:var(--muted); font-size:.8rem; margin-top:4px; display:flex; gap:8px; flex-wrap:wrap; }
-    .badge { padding:1px 8px; border-radius:999px; border:1px solid var(--line); }
-    .b-today { color:#f87171; border-color:#f87171; }
-    .b-over { color:#fbbf24; border-color:#fbbf24; }
-    .b-doing { color:#60a5fa; border-color:#60a5fa; }
-    .pr-high::before { content:"🔺 "; } .pr-mid::before { content:"⏫ "; } .pr-low::before { content:"🔼 "; }
-    .hidden { display:none; }
-    .empty, .msg { color:var(--muted); text-align:center; margin-top:32px; }
+    :root{
+      --paper:#ffffff;
+      --canvas:#f5f6f8;
+      --ink:#1a1a1e;
+      --ink-2:#52525b;
+      --muted:#9ca3af;
+      --line:#eaebee;
+      --line-strong:#d6d8dd;
+      --today:#e5484d;   /* 本日 */
+      --over:#c2710c;    /* 持ち越し */
+      --doing:#3b6fe0;   /* 継続中 */
+      --font-jp:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,-apple-system,sans-serif;
+      --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    }
+    *{ box-sizing:border-box; }
+    html,body{ margin:0; }
+    body{
+      background:var(--canvas); color:var(--ink);
+      font-family:var(--font-jp); -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+    }
+    .wrap{ max-width:600px; margin:0 auto; }
+    .hidden{ display:none !important; }
+
+    /* ---- header ---- */
+    .head{
+      position:sticky; top:0; z-index:5;
+      padding:18px 16px 14px; padding-top:max(18px,env(safe-area-inset-top));
+      background:rgba(255,255,255,.82); backdrop-filter:saturate(1.4) blur(12px);
+      -webkit-backdrop-filter:saturate(1.4) blur(12px);
+      border-bottom:1px solid var(--line);
+    }
+    .head-row{ display:flex; align-items:flex-end; justify-content:space-between; gap:12px; }
+    .head-row > div:first-child{ min-width:0; }
+    .eyebrow{ font-family:var(--font-mono); font-size:11px; letter-spacing:.22em; color:var(--muted); text-transform:uppercase; }
+    .title{ margin:4px 0 0; font-size:22px; font-weight:700; letter-spacing:-.01em; line-height:1; display:flex; align-items:baseline; gap:9px; }
+    .count{ font-family:var(--font-mono); font-size:13px; font-weight:500; color:var(--muted); letter-spacing:.01em; }
+    .date{ flex:0 0 auto; font-family:var(--font-mono); font-size:12px; color:var(--muted); letter-spacing:.02em; white-space:nowrap; }
+
+    /* ---- list ---- */
+    .list{ padding:16px; }
+    .row{
+      display:flex; gap:14px; align-items:flex-start;
+      background:var(--paper); border:1px solid var(--line);
+      border-left:3px solid var(--line); border-radius:14px;
+      padding:14px 16px; margin-bottom:10px; max-height:260px;
+      box-shadow:0 1px 2px rgba(17,17,20,.04);
+    }
+    .row.pr-high{ border-left-color:var(--ink); }
+    .row.pr-mid{ border-left-color:#a1a1aa; }
+    .row.pr-low{ border-left-color:#e2e3e7; }
+
+    .chk{
+      appearance:none; -webkit-appearance:none; margin:1px 0 0; flex:0 0 auto;
+      width:22px; height:22px; border:1.6px solid var(--line-strong); border-radius:50%;
+      background:#fff; cursor:pointer; position:relative;
+      transition:border-color .15s ease, background-color .15s ease;
+    }
+    .chk:hover{ border-color:var(--ink); }
+    .chk:checked{ background:var(--ink); border-color:var(--ink); }
+    .chk:checked::after{
+      content:""; position:absolute; left:7px; top:3.5px;
+      width:5px; height:9px; border:solid #fff; border-width:0 1.8px 1.8px 0; transform:rotate(45deg);
+    }
+    .chk:focus-visible{ outline:2px solid var(--ink); outline-offset:2px; }
+
+    .body{ flex:1; min-width:0; }
+    .text{ font-size:15px; line-height:1.5; letter-spacing:.01em; color:var(--ink); font-weight:450; word-break:break-word; }
+    .row.pr-high .text{ font-weight:600; }
+    .meta{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:7px; }
+    .chip{ font-size:11.5px; color:var(--ink-2); background:#f4f5f7; border-radius:6px; padding:2px 8px; max-width:60%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .due{ font-family:var(--font-mono); font-size:11.5px; color:var(--muted); letter-spacing:.02em; }
+    .pill{ font-size:11px; font-weight:600; letter-spacing:.02em; padding:2px 8px; border-radius:999px; }
+    .pill.today{ color:#fff; background:var(--today); }
+    .pill.over{ color:#fff; background:var(--over); }
+    .pill.doing{ color:var(--doing); background:#eaf0fc; }
+
+    /* ---- empty ---- */
+    .empty{ text-align:center; color:var(--muted); padding:88px 24px; }
+    .empty .mark{ width:44px; height:44px; margin:0 auto 14px; border-radius:50%; border:1.6px solid var(--line-strong); position:relative; }
+    .empty .mark::after{ content:""; position:absolute; left:16px; top:13px; width:8px; height:15px; border:solid var(--muted); border-width:0 2px 2px 0; transform:rotate(45deg); }
+    .empty p{ margin:0; font-size:14px; }
+
+    /* ---- gate ---- */
+    .gate{ min-height:78vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+    .gate-card{ width:100%; max-width:320px; text-align:center; }
+    .gate h2{ margin:10px 0 18px; font-size:17px; font-weight:600; color:var(--ink); }
+    .pin-input{
+      width:100%; text-align:center; font-family:var(--font-mono); font-size:20px; letter-spacing:.5em;
+      padding:14px 14px 14px 19px; border:1px solid var(--line-strong); border-radius:12px; background:#fff; color:var(--ink);
+    }
+    .pin-input::placeholder{ letter-spacing:.08em; color:var(--muted); }
+    .pin-input:focus{ outline:none; border-color:var(--ink); }
+    .btn{
+      width:100%; margin-top:12px; padding:13px; border:none; border-radius:12px;
+      background:var(--ink); color:#fff; font-size:15px; font-weight:600; cursor:pointer; font-family:inherit;
+    }
+    .btn:active{ transform:translateY(1px); }
+
+    /* ---- toast ---- */
+    .toast{
+      position:fixed; left:50%; bottom:max(24px,env(safe-area-inset-bottom)); transform:translateX(-50%);
+      background:var(--ink); color:#fff; padding:11px 16px; border-radius:10px; font-size:13px;
+      box-shadow:0 8px 24px rgba(0,0,0,.2); z-index:10; max-width:90%;
+    }
+
+    @media (prefers-reduced-motion: no-preference){
+      .row{ animation:rise .42s cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(var(--i,0) * 40ms); }
+      @keyframes rise{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:none; } }
+      .row.is-done{
+        opacity:0; transform:translateX(10px); max-height:0 !important;
+        padding-top:0; padding-bottom:0; margin-bottom:0; border-top-width:0; border-bottom-width:0;
+        overflow:hidden;
+        transition:opacity .2s ease, transform .25s ease, max-height .32s ease, padding .32s ease, margin .32s ease;
+      }
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <h1>タスク一覧</h1>
+    <header id="head" class="head hidden">
+      <div class="head-row">
+        <div>
+          <div class="eyebrow">Task Tracker</div>
+          <h1 class="title">タスク<span class="count" id="count"></span></h1>
+        </div>
+      </div>
+    </header>
+
     <div id="gate" class="gate">
-      <input id="pin" type="password" inputmode="numeric" placeholder="パスコード" />
-      <button id="enter">表示</button>
+      <div class="gate-card">
+        <div class="eyebrow">Locked</div>
+        <h2>パスコードを入力</h2>
+        <input id="pin" class="pin-input" type="password" inputmode="numeric" placeholder="••••" autocomplete="off" />
+        <button id="enter" class="btn">開く</button>
+      </div>
     </div>
-    <div id="app" class="hidden"></div>
-    <div id="msg" class="msg hidden"></div>
+
+    <div id="app" class="list hidden"></div>
   </div>
+  <div id="msg" class="toast hidden"></div>
 
   <script type="module">
     import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -55,44 +160,54 @@
     const $ = (id) => document.getElementById(id);
     const backend = createTaskBackend(createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
     const today = new Date().toISOString().slice(0, 10);
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let msgTimer;
 
+    const PILL = { '本日': 'today', '持ち越し': 'over', '継続中': 'doing' };
     function badge(task) {
       const c = categoryOf(task, today);
-      if (c === '本日') return '<span class="badge b-today">本日</span>';
-      if (c === '持ち越し') return '<span class="badge b-over">持ち越し</span>';
-      if (c === '継続中') return '<span class="badge b-doing">継続中</span>';
-      return '';
+      return PILL[c] ? `<span class="pill ${PILL[c]}">${c}</span>` : '';
+    }
+    function shortDate(d) { return d ? d.slice(5).replace('-', '/') : ''; }
+
+    function updateCount() {
+      const n = $('app').querySelectorAll('.row').length;
+      $('count').textContent = n ? `${n}件` : '';
+    }
+    function renderEmpty() {
+      $('app').innerHTML = '<div class="empty"><div class="mark"></div><p>未完了のタスクはありません</p></div>';
+      updateCount();
     }
 
     function render(tasks) {
       const app = $('app');
-      if (tasks.length === 0) { app.innerHTML = '<div class="empty">未完了タスクはありません 🎉</div>'; return; }
-      app.innerHTML = sortTasks(tasks).map((t) => `
-        <div class="row" data-id="${t.id}">
-          <input class="chk" type="checkbox" />
+      if (tasks.length === 0) { renderEmpty(); return; }
+      app.innerHTML = sortTasks(tasks).map((t, i) => `
+        <div class="row ${t.priority ? 'pr-' + t.priority : ''}" data-id="${t.id}" style="--i:${Math.min(i, 12)}">
+          <input class="chk" type="checkbox" aria-label="完了にする" />
           <div class="body">
-            <div class="text ${t.priority ? 'pr-' + t.priority : ''}">${escapeHtml(t.text)}</div>
+            <div class="text">${escapeHtml(t.text)}</div>
             <div class="meta">
-              ${t.project ? `<span>[[${escapeHtml(t.project)}]]</span>` : ''}
-              ${t.due_date ? `<span>📅${t.due_date}</span>` : ''}
+              ${t.project ? `<span class="chip">${escapeHtml(t.project)}</span>` : ''}
+              ${t.due_date ? `<span class="due">${shortDate(t.due_date)}</span>` : ''}
               ${badge(t)}
             </div>
           </div>
         </div>`).join('');
+      updateCount();
 
       app.querySelectorAll('.chk').forEach((chk) => {
         chk.addEventListener('change', async (e) => {
           const row = e.target.closest('.row');
           const id = row.dataset.id;
-          row.style.opacity = '0.4';
           try {
             await backend.complete(id);
-            row.remove();
-            if (!app.querySelector('.row')) render([]);
+            const done = () => { row.remove(); if (!app.querySelector('.row')) renderEmpty(); else updateCount(); };
+            if (reduceMotion) { done(); }
+            else { row.classList.add('is-done'); setTimeout(done, 340); }
           } catch (err) {
-            row.style.opacity = '1';
             e.target.checked = false;
-            showMsg('完了に失敗しました: ' + err.message);
+            showMsg('完了にできませんでした。もう一度お試しください。');
           }
         });
       });
@@ -101,17 +216,21 @@
     function escapeHtml(s) {
       return s.replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     }
-    function showMsg(text) { const m = $('msg'); m.textContent = text; m.classList.remove('hidden'); }
+    function showMsg(text) {
+      const m = $('msg'); m.textContent = text; m.classList.remove('hidden');
+      clearTimeout(msgTimer); msgTimer = setTimeout(() => m.classList.add('hidden'), 4000);
+    }
 
     async function enter() {
       if ($('pin').value !== PIN) { showMsg('パスコードが違います'); return; }
       $('gate').classList.add('hidden');
       $('msg').classList.add('hidden');
+      $('head').classList.remove('hidden');
       $('app').classList.remove('hidden');
       try {
         render(await backend.listOpen());
       } catch (err) {
-        showMsg('読み込みに失敗しました: ' + err.message);
+        showMsg('読み込みに失敗しました。通信状況を確認してください。');
       }
     }
     $('enter').addEventListener('click', enter);
