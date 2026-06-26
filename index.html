@@ -169,6 +169,12 @@
       return PILL[c] ? `<span class="pill ${PILL[c]}">${c}</span>` : '';
     }
     function shortDate(d) { return d ? d.slice(5).replace('-', '/') : ''; }
+    // 表示用に括弧（全角・半角）の中身を取り除いて短くする。元データは変えない。
+    function stripParens(s) {
+      let prev, out = s;
+      do { prev = out; out = out.replace(/[（(][^（）()]*[）)]/g, ''); } while (out !== prev);
+      return out.replace(/\s{2,}/g, ' ').trim();
+    }
 
     function updateCount() {
       const n = $('app').querySelectorAll('.row').length;
@@ -186,7 +192,7 @@
         <div class="row ${t.priority ? 'pr-' + t.priority : ''}" data-id="${t.id}" style="--i:${Math.min(i, 12)}">
           <input class="chk" type="checkbox" aria-label="完了にする" />
           <div class="body">
-            <div class="text">${escapeHtml(t.text)}</div>
+            <div class="text">${escapeHtml(stripParens(t.text))}</div>
             <div class="meta">
               ${t.project ? `<span class="chip">${escapeHtml(t.project)}</span>` : ''}
               ${t.due_date ? `<span class="due">${shortDate(t.due_date)}</span>` : ''}
