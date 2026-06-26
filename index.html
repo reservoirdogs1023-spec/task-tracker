@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>タスク一覧</title>
+  <style>
+    :root { --bg:#0f1115; --card:#191c22; --line:#2a2f3a; --fg:#e6e8eb; --muted:#9aa3b2; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
+           background:var(--bg); color:var(--fg); }
+    .wrap { max-width:760px; margin:0 auto; padding:16px; }
+    h1 { font-size:1.1rem; margin:8px 0 16px; }
+    .gate { display:flex; gap:8px; margin-top:24px; }
+    .gate input { flex:1; padding:12px; border-radius:10px; border:1px solid var(--line);
+                  background:var(--card); color:var(--fg); font-size:1rem; }
+    .gate button, .row button { padding:12px 16px; border:none; border-radius:10px;
+                  background:#3b82f6; color:#fff; font-size:1rem; }
+    .row { display:flex; align-items:flex-start; gap:12px; background:var(--card);
+           border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:8px; }
+    .row .chk { width:24px; height:24px; margin-top:2px; flex:0 0 auto; }
+    .row .body { flex:1; min-width:0; }
+    .row .text { line-height:1.4; }
+    .meta { color:var(--muted); font-size:.8rem; margin-top:4px; display:flex; gap:8px; flex-wrap:wrap; }
+    .badge { padding:1px 8px; border-radius:999px; border:1px solid var(--line); }
+    .b-today { color:#f87171; border-color:#f87171; }
+    .b-over { color:#fbbf24; border-color:#fbbf24; }
+    .b-doing { color:#60a5fa; border-color:#60a5fa; }
+    .pr-high::before { content:"🔺 "; } .pr-mid::before { content:"⏫ "; } .pr-low::before { content:"🔼 "; }
+    .hidden { display:none; }
+    .empty, .msg { color:var(--muted); text-align:center; margin-top:32px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>タスク一覧</h1>
+    <div id="gate" class="gate">
+      <input id="pin" type="password" inputmode="numeric" placeholder="パスコード" />
+      <button id="enter">表示</button>
+    </div>
+    <div id="app" class="hidden"></div>
+    <div id="msg" class="msg hidden"></div>
+  </div>
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+    import { categoryOf, sortTasks } from './js/data-manager.mjs';
+    import { createTaskBackend } from './js/backend-supabase.mjs';
+
+    // ▼ デプロイ時に設定（anonキー・公開前提）
+    const SUPABASE_URL = 'https://lyntdplqcqvfsziiargz.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_LRM5pz14mrTXlceVqrxiHA_jVj6tlbD';
+    const PIN = '3201'; // ▼ 任意のパスコードに変更
+
+    const $ = (id) => document.getElementById(id);
+    const backend = createTaskBackend(createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
+    const today = new Date().toISOString().slice(0, 10);
+
+    function badge(task) {
+      const c = categoryOf(task, today);
+      if (c === '本日') return '<span class="badge b-today">本日</span>';
+      if (c === '持ち越し') return '<span class="badge b-over">持ち越し</span>';
+      if (c === '継続中') return '<span class="badge b-doing">継続中</span>';
+      return '';
+    }
+
+    function render(tasks) {
+      const app = $('app');
+      if (tasks.length === 0) { app.innerHTML = '<div class="empty">未完了タスクはありません 🎉</div>'; return; }
+      app.innerHTML = sortTasks(tasks).map((t) => `
+        <div class="row" data-id="${t.id}">
+          <input class="chk" type="checkbox" />
+          <div class="body">
+            <div class="text ${t.priority ? 'pr-' + t.priority : ''}">${escapeHtml(t.text)}</div>
+            <div class="meta">
+              ${t.project ? `<span>[[${escapeHtml(t.project)}]]</span>` : ''}
+              ${t.due_date ? `<span>📅${t.due_date}</span>` : ''}
+              ${badge(t)}
+            </div>
+          </div>
+        </div>`).join('');
+
+      app.querySelectorAll('.chk').forEach((chk) => {
+        chk.addEventListener('change', async (e) => {
+          const row = e.target.closest('.row');
+          const id = row.dataset.id;
+          row.style.opacity = '0.4';
+          try {
+            await backend.complete(id);
+            row.remove();
+            if (!app.querySelector('.row')) render([]);
+          } catch (err) {
+            row.style.opacity = '1';
+            e.target.checked = false;
+            showMsg('完了に失敗しました: ' + err.message);
+          }
+        });
+      });
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+    function showMsg(text) { const m = $('msg'); m.textContent = text; m.classList.remove('hidden'); }
+
+    async function enter() {
+      if ($('pin').value !== PIN) { showMsg('パスコードが違います'); return; }
+      $('gate').classList.add('hidden');
+      $('msg').classList.add('hidden');
+      $('app').classList.remove('hidden');
+      try {
+        render(await backend.listOpen());
+      } catch (err) {
+        showMsg('読み込みに失敗しました: ' + err.message);
+      }
+    }
+    $('enter').addEventListener('click', enter);
+    $('pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') enter(); });
+  </script>
+</body>
+</html>
